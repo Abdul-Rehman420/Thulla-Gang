@@ -13,13 +13,13 @@ class SupabaseOnlineConfig {
   /// Default Supabase Project URL (can be overridden via --dart-define=SUPABASE_URL=...).
   static const String defaultUrl = String.fromEnvironment(
     'SUPABASE_URL',
-    defaultValue: '',
+    defaultValue: 'https://kzwnaybcwwlihckqygnf.supabase.co',
   );
 
   /// Default Supabase Anon / Publishable Key (can be overridden via --dart-define=SUPABASE_ANON_KEY=...).
   static const String defaultAnonKey = String.fromEnvironment(
     'SUPABASE_ANON_KEY',
-    defaultValue: '',
+    defaultValue: 'sb_publishable_hbnGrwAIVMisfuX08KyM6Q_6goTxkFb',
   );
 
   /// Active runtime overrides (persisted in LocalStorage if set by user in-app).
