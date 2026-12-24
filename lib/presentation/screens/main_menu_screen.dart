@@ -465,14 +465,38 @@ class _MainMenuScreenState extends State<MainMenuScreen> with RouteAware {
                                       ),
                                     );
                                     if (scanned != null && mounted) {
+                                      final onlineCode =
+                                          AppController.parseOnlineRoomCode(scanned);
+                                      if (onlineCode != null) {
+                                        Navigator.of(context).push(
+                                          MaterialPageRoute(
+                                            builder: (_) => OnlineRoomScreen(
+                                              controller: widget.controller,
+                                              prefillRoomCode: onlineCode,
+                                            ),
+                                          ),
+                                        );
+                                        return;
+                                      }
                                       final parsed =
                                           AppController.parseJoinUrl(scanned);
+                                      if (parsed == null) {
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          const SnackBar(
+                                            content: Text(
+                                              'Invalid QR code. Please scan the host room QR code.',
+                                            ),
+                                          ),
+                                        );
+                                        return;
+                                      }
                                       Navigator.of(context).push(
                                         MaterialPageRoute(
                                           builder: (_) => JoinRoomScreen(
                                             controller: widget.controller,
-                                            prefillRoomCode: parsed?.roomCode,
-                                            prefillWsUrl: parsed?.wsUrl,
+                                            prefillRoomCode: parsed.roomCode,
+                                            prefillWsUrl: parsed.wsUrl,
                                           ),
                                         ),
                                       );

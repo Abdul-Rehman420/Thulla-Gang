@@ -34,6 +34,8 @@ class WebLanDiscovery implements LanDiscovery {
   String? get sameOriginWsUrl {
     final base = Uri.base;
     if (base.host.isEmpty) return null;
+    // Static hosts like GitHub Pages do not provide a /ws WebSocket endpoint.
+    if (base.host.toLowerCase().endsWith('.github.io')) return null;
     final scheme = base.scheme == 'https' ? 'wss' : 'ws';
     final portPart = base.hasPort ? ':${base.port}' : '';
     return '$scheme://${base.host}$portPart/ws';

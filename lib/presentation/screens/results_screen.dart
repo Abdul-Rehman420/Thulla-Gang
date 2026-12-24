@@ -83,8 +83,16 @@ class _ResultsScreenState extends State<ResultsScreen>
 
     final sorted = List<PublicPlayerView>.from(view.players)
       ..sort((a, b) => (a.finishPosition ?? 99).compareTo(b.finishPosition ?? 99));
-    final winner = sorted.first;
-    final bhabhi = sorted.last;
+    final winner = view.players
+            .where((p) => p.id == view.winnerPlayerId)
+            .firstOrNull ??
+        view.players.where((p) => p.finishPosition == 1).firstOrNull ??
+        sorted.first;
+    final bhabhi = view.players
+            .where((p) => p.id == view.bhabhiPlayerId)
+            .firstOrNull ??
+        view.players.where((p) => p.isBhabhi).firstOrNull ??
+        sorted.last;
     final durSec = (((view.completedAtEpochMs ??
                     DateTime.now().millisecondsSinceEpoch) -
                 view.startedAtEpochMs) /

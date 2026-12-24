@@ -10,6 +10,7 @@ import '../themes/game_theme.dart';
 import '../widgets/game_widgets.dart';
 import '../widgets/pwa_install_banner.dart';
 import 'lobby_screen.dart';
+import 'online_room_screen.dart';
 import 'qr_scanner_screen.dart';
 
 class JoinRoomScreen extends StatefulWidget {
@@ -72,21 +73,29 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
     super.dispose();
   }
 
-  String _normalizeWsUrl(String raw) {
+  String? _normalizeWsUrl(String raw) {
     final t = raw.trim();
-    if (t.startsWith('ws://') || t.startsWith('wss://')) return t;
+    if (t.isEmpty) return null;
+    if (t.startsWith('ws://') || t.startsWith('wss://')) {
+      final u = Uri.tryParse(t);
+      if (u == null || u.host.isEmpty) return null;
+      final path = (u.path.isEmpty || u.path == '/') ? '/ws' : u.path;
+      return u.replace(path: path).toString();
+    }
     if (t.startsWith('http://')) {
-      final u = Uri.parse(t);
+      final u = Uri.tryParse(t);
+      if (u == null || u.host.isEmpty) return null;
       return 'ws://${u.host}:${u.hasPort ? u.port : 8080}/ws';
     }
     if (t.startsWith('https://')) {
-      final u = Uri.parse(t);
+      final u = Uri.tryParse(t);
+      if (u == null || u.host.isEmpty) return null;
       return 'wss://${u.host}:${u.hasPort ? u.port : 443}/ws';
     }
-    if (t.contains(':')) {
-      return 'ws://$t/ws';
-    }
-    return 'ws://$t:8080/ws';
+    final withScheme = Uri.tryParse('http://$t');
+    if (withScheme == null || withScheme.host.isEmpty) return null;
+    final port = withScheme.hasPort ? withScheme.port : 8080;
+    return 'ws://${withScheme.host}:$port/ws';
   }
 
   Future<void> _join({String? overrideWs, String? overrideCode}) async {
@@ -107,9 +116,27 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
     } else if (match != null && !kIsWeb) {
       wsUrl = match.wsUrl;
     } else if (rawAddr.isNotEmpty) {
-      wsUrl = _normalizeWsUrl(rawAddr);
+      final normalized = _normalizeWsUrl(rawAddr);
+      if (normalized == null) {
+        setState(() {
+          _error = 'Invalid host address. Enter host IP:Port (e.g. 192.168.43.1:8080).';
+        });
+        return;
+      }
+      wsUrl = normalized;
     } else {
       setState(() => _error = 'Enter host IP:Port or scan the host QR code.');
+      return;
+    }
+
+    final parsedWs = Uri.tryParse(wsUrl);
+    if (parsedWs != null &&
+        parsedWs.host.toLowerCase().endsWith('.github.io')) {
+      setState(() {
+        _error =
+            'GitHub Pages (${parsedWs.host}) cannot host a LAN WebSocket server. '
+            'Enter the host phone IP:Port (e.g. 192.168.43.1:8080) or use Online Friends mode to join "$code".';
+      });
       return;
     }
 
@@ -142,8 +169,14 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
       existingSessionToken: token,
     );
 
-    // Wait briefly for joinAccepted or joinRejected
-    await Future<void>.delayed(const Duration(milliseconds: 500));
+    // Wait up to 4 seconds for joinAccepted or joinRejected over Wi-Fi / hotspot
+    for (var i = 0; i < 20; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      if (!mounted) return;
+      if (widget.controller.client.roomState != null) break;
+      if (widget.controller.client.lastError != null) break;
+      if (!widget.controller.client.isConnected) break;
+    }
     if (!mounted) return;
 
     if (widget.controller.client.isConnected &&
@@ -157,7 +190,7 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
       setState(() {
         _joining = false;
         _error = widget.controller.client.lastError ??
-            'Could not join room. Ensure you are on the same Wi-Fi/Hotspot and VPN is off.';
+            'Could not join room "$code". Check the room code, host IP:Port, and that both devices share the same Wi-Fi/Hotspot.';
       });
     }
   }
@@ -205,6 +238,19 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
                             ),
                           );
                           if (scanned != null && mounted) {
+                            final onlineCode =
+                                AppController.parseOnlineRoomCode(scanned);
+                            if (onlineCode != null) {
+                              Navigator.of(context).pushReplacement(
+                                MaterialPageRoute(
+                                  builder: (_) => OnlineRoomScreen(
+                                    controller: widget.controller,
+                                    prefillRoomCode: onlineCode,
+                                  ),
+                                ),
+                              );
+                              return;
+                            }
                             final parsed = AppController.parseJoinUrl(scanned);
                             if (parsed != null) {
                               _ipCtrl.text = parsed.wsUrl;
@@ -213,6 +259,11 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
                                 overrideWs: parsed.wsUrl,
                                 overrideCode: parsed.roomCode,
                               );
+                            } else {
+                              setState(() {
+                                _error =
+                                    'Invalid QR code. Please scan the QR code shown on the host screen.';
+                              });
                             }
                           }
                         },

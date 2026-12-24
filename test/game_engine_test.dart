@@ -250,7 +250,7 @@ void main() {
       expect(state.leaderPlayerId, equals('p1'));
     });
 
-    test('Empty-hand highest card stays safe and second-highest picks up Thulla',
+    test('Highest led-suit player with 1 card left receives Thulla (not giver)',
         () {
       var state = _customState(
         leaderId: 'p0',
@@ -283,14 +283,50 @@ void main() {
       state = engine.playCard(state, 'p1', 'd0_AH').state!;
       state = engine.playCard(state, 'p2', 'd0_9C').state!;
 
-      // P1 is SAFE (final card was AH before Thulla); P0 (second-highest) picks up all 3!
-      expect(state.playerById('p1').isSafe, isTrue);
-      expect(state.playerById('p1').hand, isEmpty);
-      expect(state.playerById('p0').hand.length, equals(4));
+      // P1 played the highest led-suit card (AH) so P1 picks up all 3 (not P2/P0)!
+      expect(state.playerById('p1').isActive, isTrue);
+      expect(state.playerById('p1').hand.length, equals(3));
+      expect(state.playerById('p0').hand.length, equals(1));
+      expect(state.playerById('p2').hand.length, equals(1));
+      expect(state.leaderPlayerId, equals('p1'));
+    });
+
+    test('3-player leader with 1 card left receives Thulla (never giver)', () {
+      var state = _customState(
+        leaderId: 'p0',
+        players: [
+          MatchPlayer(
+            id: 'p0',
+            seatIndex: 0,
+            name: 'P0',
+            avatarId: 'a1',
+            hand: [_card(Rank.ten, Suit.hearts)], // Only 1 card left
+          ),
+          MatchPlayer(
+            id: 'p1',
+            seatIndex: 1,
+            name: 'P1',
+            avatarId: 'a2',
+            hand: [_card(Rank.nine, Suit.clubs), _card(Rank.three, Suit.clubs)],
+          ),
+          MatchPlayer(
+            id: 'p2',
+            seatIndex: 2,
+            name: 'P2',
+            avatarId: 'a3',
+            hand: [_card(Rank.four, Suit.hearts), _card(Rank.five, Suit.spades)],
+          ),
+        ],
+      );
+
+      state = engine.playCard(state, 'p0', 'd0_10H').state!;
+      state = engine.playCard(state, 'p1', 'd0_9C').state!;
+
+      // P0 (not P1 who threw the Thulla) must receive both cards.
+      expect(state.totalThullas, equals(1));
+      expect(state.playerById('p0').hand.length, equals(2));
+      expect(state.playerById('p1').hand.length, equals(1));
       expect(state.leaderPlayerId, equals('p0'));
-      // Transitioned from 3 players to 2 -> next trick is 1v1 Showdown!
-      expect(state.isFinalTwoTrick, isTrue);
-      expect(state.phase, equals(GamePhase.finalTwoShowdown));
     });
   });
 
@@ -362,7 +398,7 @@ void main() {
       expect(state.bhabhiPlayerId, equals('p0'));
     });
 
-    test('Valid 1v1 Victory: Forcing a Thulla makes opponent pick up', () {
+    test('1v1 Thulla: Leader with 1 card left receives Thulla (not giver)', () {
       var state = _customState(
         leaderId: 'p0',
         isFinalTwoTrick: true,
@@ -387,10 +423,59 @@ void main() {
       state = engine.playCard(state, 'p0', 'd0_KH').state!;
       state = engine.playCard(state, 'p1', 'd0_2C').state!;
 
+      expect(state.phase, equals(GamePhase.finalTwoShowdown));
+      expect(state.playerById('p0').isActive, isTrue);
+      expect(state.playerById('p0').hand.length, equals(2));
+      expect(state.playerById('p1').hand.length, equals(1));
+      expect(state.leaderPlayerId, equals('p0'));
+    });
+
+    test('3-player endgame: first escaped is Winner, last with cards is Bhabhi',
+        () {
+      var state = _customState(
+        leaderId: 'p0',
+        players: [
+          MatchPlayer(
+            id: 'p0',
+            seatIndex: 0,
+            name: 'P0',
+            avatarId: 'a1',
+            hand: [_card(Rank.king, Suit.hearts)],
+          ),
+          MatchPlayer(
+            id: 'p1',
+            seatIndex: 1,
+            name: 'P1',
+            avatarId: 'a2',
+            hand: [_card(Rank.two, Suit.hearts)],
+          ),
+          MatchPlayer(
+            id: 'p2',
+            seatIndex: 2,
+            name: 'P2',
+            avatarId: 'a3',
+            hand: [
+              _card(Rank.five, Suit.hearts),
+              _card(Rank.ace, Suit.clubs),
+              _card(Rank.four, Suit.spades),
+            ],
+          ),
+        ],
+      );
+
+      // Clean trick: P1 ducks and escapes #1 (winner), P0 wins trick and escapes #2, P2 remains holding cards -> BHABHI!
+      state = engine.playCard(state, 'p0', 'd0_KH').state!;
+      state = engine.playCard(state, 'p1', 'd0_2H').state!;
+      state = engine.playCard(state, 'p2', 'd0_5H').state!;
+
       expect(state.phase, equals(GamePhase.matchCompleted));
       expect(state.playerById('p0').isSafe, isTrue);
-      expect(state.playerById('p1').isBhabhi, isTrue);
-      expect(state.playerById('p1').hand.length, equals(3));
+      expect(state.playerById('p0').isBhabhi, isFalse);
+      expect(state.playerById('p1').isSafe, isTrue);
+      expect(state.playerById('p1').isBhabhi, isFalse);
+      expect(state.playerById('p2').isBhabhi, isTrue);
+      expect(state.bhabhiPlayerId, equals('p2'));
+      expect(state.winnerPlayerId, equals('p1'));
     });
 
     test('Reverse 1v1: Follower gives Thulla with final card and wins', () {

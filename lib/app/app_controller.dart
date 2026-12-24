@@ -146,6 +146,17 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Parses an Online Friends QR URL like https://abdul-rehman420.github.io/Thulla-Gang/?online=TH4827
+  static String? parseOnlineRoomCode(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+    final normalized = trimmed.contains('://') ? trimmed : 'https://$trimmed';
+    final uri = Uri.tryParse(normalized);
+    if (uri == null || uri.host.isEmpty) return null;
+    final onlineCode = (uri.queryParameters['online'] ?? '').trim().toUpperCase();
+    return onlineCode.isNotEmpty ? onlineCode : null;
+  }
+
   /// Parses a scanned QR URL or manually pasted URL like http://192.168.43.1:8080/join?room=TH4827
   static ({String wsUrl, String roomCode})? parseJoinUrl(String raw) {
     final trimmed = raw.trim();
@@ -153,9 +164,12 @@ class AppController extends ChangeNotifier {
     final normalized = trimmed.contains('://') ? trimmed : 'http://$trimmed';
     final uri = Uri.tryParse(normalized);
     if (uri == null || uri.host.isEmpty) return null;
+    // Static GitHub Pages URLs cannot host a LAN WebSocket endpoint.
+    if (uri.host.toLowerCase().endsWith('.github.io')) return null;
     final code = (uri.queryParameters['room'] ?? '').trim().toUpperCase();
-    final port = uri.hasPort ? uri.port : 8080;
-    final scheme = uri.scheme == 'https' || uri.scheme == 'wss' ? 'wss' : 'ws';
+    final isSecure = uri.scheme == 'https' || uri.scheme == 'wss';
+    final scheme = isSecure ? 'wss' : 'ws';
+    final port = uri.hasPort ? uri.port : (isSecure ? 443 : 8080);
     return (
       wsUrl: '$scheme://${uri.host}:$port/ws',
       roomCode: code,

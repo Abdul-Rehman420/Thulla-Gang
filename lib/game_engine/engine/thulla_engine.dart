@@ -931,29 +931,21 @@ class ThullaEngine {
   }) {
     final giverIdx = players.indexWhere((p) => p.id == thullaGiverId);
     if (state.isFinalTwoTrick) {
-      final leaderPlay = trick.first;
-      final leaderPlayer =
-          players.firstWhere((p) => p.id == leaderPlay.playerId);
-      if (leaderPlayer.hand.isEmpty) {
-        return thullaGiverId;
-      }
-      return leaderPlay.playerId;
+      return trick.first.playerId;
     }
 
     final eligibleLedPlays = trick.where((t) {
       if (t.card.suit != ledSuit) return false;
       final pl = players.firstWhere((p) => p.id == t.playerId);
-      return pl.isActive && pl.hand.isNotEmpty;
+      return pl.isActive;
     }).toList();
 
     if (eligibleLedPlays.isNotEmpty) {
       eligibleLedPlays.sort(_comparePlaysDesc);
       return eligibleLedPlays.first.playerId;
     }
-    if (players[giverIdx].hand.isNotEmpty) {
-      return thullaGiverId;
-    }
-    return _nextPlayerWithCardsClockwise(players, giverIdx) ?? thullaGiverId;
+    return _nextPlayerWithCardsClockwise(players, giverIdx) ??
+        trick.first.playerId;
   }
 
   String _determineCleanTrickWinnerId({
