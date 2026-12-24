@@ -100,9 +100,64 @@ const List<({String id, String emoji, String label})> kQuickEmotes = [
   (id: 'pray', emoji: '🙏', label: 'Please'),
 ];
 
-/// Bundled offline animated reaction GIFs (96x96 transparent loops).
+/// Bundled offline animated reaction GIFs (custom picks first, then emoji loops).
 const List<({String id, String assetPath, String label, String category})>
     kReactionGifs = [
+  // Featured Custom GIFs (shown on top!)
+  (
+    id: 'gif:custom_wizard',
+    assetPath: 'assets/gifs/custom_wizard.gif',
+    label: 'Zen',
+    category: 'Top',
+  ),
+  (
+    id: 'gif:custom_thumbs_up',
+    assetPath: 'assets/gifs/custom_thumbs_up.gif',
+    label: 'Nice!',
+    category: 'Top',
+  ),
+  (
+    id: 'gif:custom_tiger_clap',
+    assetPath: 'assets/gifs/custom_tiger_clap.gif',
+    label: 'Bravo!',
+    category: 'Top',
+  ),
+  (
+    id: 'gif:custom_shaking_punk',
+    assetPath: 'assets/gifs/custom_shaking_punk.gif',
+    label: 'Shook!',
+    category: 'Top',
+  ),
+  (
+    id: 'gif:custom_egg_throw',
+    assetPath: 'assets/gifs/custom_egg_throw.gif',
+    label: 'Egg!',
+    category: 'Top',
+  ),
+  (
+    id: 'gif:custom_gifer_il6',
+    assetPath: 'assets/gifs/custom_gifer_il6.gif',
+    label: 'Haha!',
+    category: 'Top',
+  ),
+  (
+    id: 'gif:custom_gifer_7mor',
+    assetPath: 'assets/gifs/custom_gifer_7mor.gif',
+    label: 'Vibe',
+    category: 'Top',
+  ),
+  (
+    id: 'gif:custom_gifer_snk',
+    assetPath: 'assets/gifs/custom_gifer_snk.gif',
+    label: 'Savage',
+    category: 'Top',
+  ),
+  (
+    id: 'gif:custom_gifer_7nuj',
+    assetPath: 'assets/gifs/custom_gifer_7nuj.gif',
+    label: 'Mood',
+    category: 'Top',
+  ),
   // Laughing (3)
   (
     id: 'gif:laugh_tears',
