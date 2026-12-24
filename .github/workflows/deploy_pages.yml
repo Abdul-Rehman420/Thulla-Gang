@@ -9,6 +9,7 @@ on:
       - 'README.md'
       - 'Docs/**'
       - 'Reports/**'
+      - '.github/workflows/keep_supabase_awake.yml'
 
 permissions:
   contents: read

@@ -1,0 +1,30 @@
+name: Keep Supabase Awake (Every 4 Days)
+
+on:
+  schedule:
+    # Runs at 08:00 UTC every 4 days so Supabase Free Tier never pauses after 7 days of inactivity
+    - cron: '0 8 */4 * *'
+  workflow_dispatch:
+
+jobs:
+  ping-supabase:
+    name: Ping thulla-gang Supabase Project
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase Auth Health & REST Endpoint
+        run: |
+          SUPABASE_URL="https://kzwnaybcwwlihckqygnf.supabase.co"
+          SUPABASE_KEY="sb_publishable_hbnGrwAIVMisfuX08KyM6Q_6goTxkFb"
+
+          echo "Pinging Supabase Auth health..."
+          curl -fsS -H "apikey: $SUPABASE_KEY" "$SUPABASE_URL/auth/v1/health"
+          echo ""
+
+          echo "Pinging Supabase REST API..."
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" -H "apikey: $SUPABASE_KEY" "$SUPABASE_URL/rest/v1/")
+          echo "REST HTTP status: $STATUS"
+          if [ "$STATUS" -ge 500 ]; then
+            echo "Supabase returned server error $STATUS"
+            exit 1
+          fi
+          echo "Supabase thulla-gang is awake and healthy!"
