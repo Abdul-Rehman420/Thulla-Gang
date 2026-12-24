@@ -245,7 +245,7 @@ void main() {
       expect(dup.isSuccess, isFalse);
       expect(dup.errorCode, equals('REQUEST_ALREADY_PENDING'));
 
-      // Target accepts -> 1 card transfers cleanly & invariants hold!
+      // Target chooses "Give All" -> ALL cards transfer cleanly, donor becomes SAFE, & invariants hold!
       final reqId = state.activeCardRequests.first.requestId;
       final acc = engine.respondToCardRequest(
         state,
@@ -257,25 +257,45 @@ void main() {
       expect(acc.isSuccess, isTrue);
       state = acc.state!;
       expect(state.activeCardRequests, isEmpty);
-      expect(state.playerById(notTurnId).hand.length, equals(beforeRequesterCount + 1));
-      expect(state.playerById(targetId).hand.length, equals(beforeTargetCount - 1));
+      expect(
+        state.playerById(notTurnId).hand.length,
+        equals(beforeRequesterCount + beforeTargetCount),
+      );
+      expect(state.playerById(targetId).hand, isEmpty);
+      expect(state.playerById(targetId).isSafe, isTrue);
+      expect(state.currentTurnPlayerId, isNot(equals(targetId)));
       expect(engine.verifyInvariants(state), isNull);
 
-      // New request followed by Decline -> 0 cards move
+      // New request to the 3rd active player followed by "Do Not Give" -> 0 cards move
+      final thirdPlayerId = state.players
+          .firstWhere((p) => p.id != notTurnId && p.id != targetId)
+          .id;
+      final beforeThirdCount = state.playerById(thirdPlayerId).hand.length;
       state = engine
-          .createCardRequest(state, requesterId: notTurnId, targetId: targetId)
+          .createCardRequest(
+            state,
+            requesterId: notTurnId,
+            targetId: thirdPlayerId,
+          )
           .state!;
       final reqId2 = state.activeCardRequests.first.requestId;
       final dec = engine.respondToCardRequest(
         state,
-        responderId: targetId,
+        responderId: thirdPlayerId,
         requestId: reqId2,
         accept: false,
       );
       expect(dec.isSuccess, isTrue);
       state = dec.state!;
       expect(state.activeCardRequests, isEmpty);
-      expect(state.playerById(notTurnId).hand.length, equals(beforeRequesterCount + 1));
+      expect(
+        state.playerById(notTurnId).hand.length,
+        equals(beforeRequesterCount + beforeTargetCount),
+      );
+      expect(
+        state.playerById(thirdPlayerId).hand.length,
+        equals(beforeThirdCount),
+      );
       expect(engine.verifyInvariants(state), isNull);
     });
 

@@ -185,13 +185,13 @@ class _GameplayScreenState extends State<GameplayScreen> {
     showDialog<void>(
       context: context,
       builder: (ctx) => CartoonDialogFrame(
-        title: 'Ask for a Card',
+        title: 'Ask for Cards',
         onClose: () => Navigator.of(ctx).pop(),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             const Text(
-              'Choose an opponent to request a card from (available anytime!):',
+              'Choose an opponent to ask for ALL their cards (they can Give All or Do Not Give):',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
             ),
@@ -771,7 +771,7 @@ class _GameplayScreenState extends State<GameplayScreen> {
                     ),
                   ),
 
-                // 6c. Incoming "Ask for Card" Request Notification (Accept / Decline)
+                // 6c. Incoming "Ask for Cards" Request Notification (Give All / Do Not Give)
                 ...view.activeCardRequests
                     .where((r) => r.targetPlayerId == me.id)
                     .take(1)
@@ -807,16 +807,16 @@ class _GameplayScreenState extends State<GameplayScreen> {
                           ),
                           const SizedBox(width: 8),
                           OutlinedGameText(
-                            '${asker?.name ?? "Player"} asks for a card!',
+                            '${asker?.name ?? "Player"} asks for ALL your cards!',
                             fontSize: 13,
                             strokeWidth: 2,
                           ),
                           const SizedBox(width: 10),
                           GlossyGameButton(
-                            label: 'Accept',
+                            label: 'Give All (${me.cardCount})',
                             style: GlossyButtonStyle.green,
                             height: 34,
-                            minWidth: 76,
+                            minWidth: 106,
                             fontSize: 13,
                             onPressed: () {
                               widget.controller.audio.playButtonClick();
@@ -828,10 +828,10 @@ class _GameplayScreenState extends State<GameplayScreen> {
                           ),
                           const SizedBox(width: 6),
                           GlossyGameButton(
-                            label: 'Decline',
+                            label: 'Do Not Give',
                             style: GlossyButtonStyle.red,
                             height: 34,
-                            minWidth: 76,
+                            minWidth: 102,
                             fontSize: 13,
                             onPressed: () {
                               widget.controller.audio.playButtonClose();
@@ -921,7 +921,7 @@ class _GameplayScreenState extends State<GameplayScreen> {
                           !view.activeCardRequests
                               .any((r) => r.requesterPlayerId == me.id)) ...[
                         GlossyGameButton(
-                          label: 'Ask Card',
+                          label: 'Ask Cards',
                           icon: Icons.card_giftcard,
                           style: GlossyButtonStyle.gold,
                           height: 40,

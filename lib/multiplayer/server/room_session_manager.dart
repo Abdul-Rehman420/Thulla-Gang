@@ -666,14 +666,16 @@ class RoomSessionManager {
             .where((p) => p.id == targetPlayerId)
             .firstOrNull;
         if (botPlayer == null || !botPlayer.isActive) return;
-        // Logical AI decision: bots with larger hands are more willing to shed a card;
-        // bots with <= 2 cards usually decline; bots also remember who gave them a Thulla!
+        // Logical AI decision for Give All vs Do Not Give:
+        // Giving ALL cards immediately makes the bot SAFE, so bots with big hands
+        // gladly accept, while bots with very few cards or grudge against a Thulla giver
+        // may decline to keep playing.
         final handLen = botPlayer.hand.length;
         final gaveMeThulla =
             _botMemory.receivedThullaFrom(targetPlayerId, playerId);
-        var acceptChance = handLen >= 5 ? 0.65 : (handLen >= 3 ? 0.40 : 0.15);
-        if (gaveMeThulla) acceptChance *= 0.4;
-        final shouldAccept = handLen > 1 && _rng.nextDouble() < acceptChance;
+        var acceptChance = handLen >= 6 ? 0.75 : (handLen >= 3 ? 0.45 : 0.25);
+        if (gaveMeThulla) acceptChance *= 0.5;
+        final shouldAccept = handLen > 0 && _rng.nextDouble() < acceptChance;
         final resp = _engine.respondToCardRequest(
           cur,
           responderId: targetPlayerId,

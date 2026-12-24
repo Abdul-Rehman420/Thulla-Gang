@@ -827,16 +827,15 @@ class ThullaEngine {
       return EngineResult.ok(declined, events);
     }
 
-    // Transfer 1 random card from donor to requester without exposing donor's hand
-    final rng = random ?? Random.secure();
+    // Transfer ALL cards from donor to requester (Give All vs Do Not Give!)
     final donorHand = List<PlayingCard>.from(players[donorIdx].hand);
-    final transferred = donorHand.removeAt(rng.nextInt(donorHand.length));
+    final transferredCount = donorHand.length;
     players[donorIdx] = players[donorIdx].copyWith(
-      hand: List<PlayingCard>.unmodifiable(donorHand),
+      hand: const <PlayingCard>[],
     );
 
     final askerHand = List<PlayingCard>.from(players[askerIdx].hand)
-      ..add(transferred);
+      ..addAll(donorHand);
     players[askerIdx] = players[askerIdx].copyWith(
       hand: List<PlayingCard>.unmodifiable(askerHand),
     );
@@ -845,12 +844,12 @@ class ThullaEngine {
       MatchEventType.cardRequestAccepted,
       actor: responderId,
       target: req.requesterPlayerId,
-      cardCount: 1,
+      cardCount: transferredCount,
       message:
-          '${players[donorIdx].name} gave a card to ${players[askerIdx].name}!',
+          '${players[donorIdx].name} gave ALL $transferredCount cards to ${players[askerIdx].name}!',
     );
 
-    // If donor gave away their very last card, mark donor SAFE and check match end!
+    // Donor now has 0 cards -> mark donor SAFE and check match end / turn advance!
     if (players[donorIdx].hand.isEmpty && players[donorIdx].isActive) {
       _markPlayerSafe(players, donorIdx, (type,
           {actor, target, card, cardCount, message}) {
@@ -885,9 +884,37 @@ class ThullaEngine {
       }
     }
 
+    // If donor became safe and was still expected to act in the current trick,
+    // remove them from pending participants and advance the turn safely clockwise.
+    var nextTurnId = state.currentTurnPlayerId;
+    var nextLeaderId = state.leaderPlayerId;
+    var nextParticipants = List<String>.from(state.trickParticipants);
+    if (!players[donorIdx].isActive) {
+      final hasPlayed = state.currentTrick.any((p) => p.playerId == responderId);
+      if (!hasPlayed) {
+        nextParticipants.remove(responderId);
+      }
+      if (nextTurnId == responderId) {
+        nextTurnId = _nextActiveClockwise(players, donorIdx) ?? nextTurnId;
+      }
+      if (nextLeaderId == responderId) {
+        nextLeaderId = _nextActiveClockwise(players, donorIdx) ?? nextLeaderId;
+      }
+    }
+
+    // Drop any other pending card requests involving the now-safe donor
+    final cleanedRequests = remaining
+        .where((r) =>
+            r.requesterPlayerId != responderId &&
+            r.targetPlayerId != responderId)
+        .toList();
+
     final accepted = state.copyWith(
       players: List<MatchPlayer>.unmodifiable(players),
-      activeCardRequests: List<PendingCardRequest>.unmodifiable(remaining),
+      trickParticipants: List<String>.unmodifiable(nextParticipants),
+      leaderPlayerId: nextLeaderId,
+      currentTurnPlayerId: nextTurnId,
+      activeCardRequests: List<PendingCardRequest>.unmodifiable(cleanedRequests),
       stateVersion: state.stateVersion + 1,
       eventSequence: seq,
       lastEvents: List<MatchEvent>.unmodifiable(events),
