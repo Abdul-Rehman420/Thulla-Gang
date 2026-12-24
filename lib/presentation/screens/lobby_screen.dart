@@ -288,10 +288,12 @@ class _LobbyScreenState extends State<LobbyScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
-              'Friends WITHOUT the app can scan this QR with their phone camera to play in their browser — 100% offline!',
+            Text(
+              widget.controller.isOnlineMode
+                  ? 'ONLINE ROOM (Any Wi-Fi / 4G / 5G) — Share this permanent link or QR on WhatsApp so friends on Android or iPhone can join!'
+                  : 'Friends WITHOUT the app can scan this QR with their phone camera to play in their browser — 100% offline!',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 12),
             Container(

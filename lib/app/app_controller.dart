@@ -33,11 +33,19 @@ class AppController extends ChangeNotifier {
 
   bool get initialized => _initialized;
   bool get isHostingSupported => hostServer.isSupported;
-  bool get isHosting => hostServer.isRunning;
+  bool get isHosting => hostServer.isRunning || client.isHostingOnline;
+  bool get isOnlineMode => client.isOnlineMode;
 
   Future<void> init() async {
     if (_initialized) return;
     await storage.init();
+    if (storage.settings.supabaseUrl.isNotEmpty &&
+        storage.settings.supabaseAnonKey.isNotEmpty) {
+      SupabaseOnlineConfig.configure(
+        url: storage.settings.supabaseUrl,
+        anonKey: storage.settings.supabaseAnonKey,
+      );
+    }
     _initialized = true;
     notifyListeners();
   }
@@ -91,6 +99,35 @@ class AppController extends ChangeNotifier {
     final sessions = snap['sessions'] as List<dynamic>?;
     if (sessions == null || sessions.isEmpty) return null;
     return (sessions.first as Map<String, dynamic>)['sessionToken'] as String?;
+  }
+
+  /// Host creates an Online Friends room (Different Wi-Fi / 4G / 5G via Supabase Realtime).
+  Future<void> createAndHostOnlineRoom({
+    required RuleConfig config,
+  }) async {
+    await client.hostOnlineRoom(
+      config: config,
+      nickname: storage.profile.nickname,
+      avatarId: storage.profile.avatarId,
+    );
+    try {
+      await WakelockPlus.enable();
+    } catch (_) {}
+    notifyListeners();
+  }
+
+  /// Guest joins an Online Friends room by 6-character code (works across any Wi-Fi/4G/5G).
+  Future<void> joinOnlineRoom({
+    required String roomCode,
+    String? existingSessionToken,
+  }) async {
+    await client.joinOnlineRoom(
+      roomCode: roomCode,
+      nickname: storage.profile.nickname,
+      avatarId: storage.profile.avatarId,
+      existingSessionToken: existingSessionToken,
+    );
+    notifyListeners();
   }
 
   /// Guest joins a LAN room via discovered room, QR URL, or manual IP/code.

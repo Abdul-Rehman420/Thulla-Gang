@@ -41,6 +41,8 @@ class AppSettings {
     this.reducedMotion = false,
     this.voiceCalloutsEnabled = true,
     this.defaultSortMode = HandSortMode.bySuit,
+    this.supabaseUrl = '',
+    this.supabaseAnonKey = '',
   });
 
   final double masterVolume;
@@ -51,6 +53,8 @@ class AppSettings {
   final bool reducedMotion;
   final bool voiceCalloutsEnabled;
   final HandSortMode defaultSortMode;
+  final String supabaseUrl;
+  final String supabaseAnonKey;
 
   double get effectiveMusicVolume => muted ? 0.0 : masterVolume * musicVolume;
   double get effectiveSfxVolume => muted ? 0.0 : masterVolume * sfxVolume;
@@ -64,6 +68,8 @@ class AppSettings {
     bool? reducedMotion,
     bool? voiceCalloutsEnabled,
     HandSortMode? defaultSortMode,
+    String? supabaseUrl,
+    String? supabaseAnonKey,
   }) =>
       AppSettings(
         masterVolume: masterVolume ?? this.masterVolume,
@@ -74,6 +80,8 @@ class AppSettings {
         reducedMotion: reducedMotion ?? this.reducedMotion,
         voiceCalloutsEnabled: voiceCalloutsEnabled ?? this.voiceCalloutsEnabled,
         defaultSortMode: defaultSortMode ?? this.defaultSortMode,
+        supabaseUrl: supabaseUrl ?? this.supabaseUrl,
+        supabaseAnonKey: supabaseAnonKey ?? this.supabaseAnonKey,
       );
 
   Map<String, dynamic> toJson() => {
@@ -85,6 +93,8 @@ class AppSettings {
         'reducedMotion': reducedMotion,
         'voiceCalloutsEnabled': voiceCalloutsEnabled,
         'defaultSortMode': defaultSortMode.name,
+        'supabaseUrl': supabaseUrl,
+        'supabaseAnonKey': supabaseAnonKey,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
@@ -98,6 +108,8 @@ class AppSettings {
         defaultSortMode: HandSortMode.fromName(
           (json['defaultSortMode'] as String?) ?? 'bySuit',
         ),
+        supabaseUrl: (json['supabaseUrl'] as String?) ?? '',
+        supabaseAnonKey: (json['supabaseAnonKey'] as String?) ?? '',
       );
 }
 

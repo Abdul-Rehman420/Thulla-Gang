@@ -15,6 +15,7 @@ import 'how_to_play_screen.dart';
 import 'join_room_screen.dart';
 import 'lobby_screen.dart';
 import 'match_history_screen.dart';
+import 'online_room_screen.dart';
 import 'play_with_bots_screen.dart';
 import 'profile_screen.dart';
 import 'qr_scanner_screen.dart';
@@ -399,6 +400,26 @@ class _MainMenuScreenState extends State<MainMenuScreen> with RouteAware {
                                   Navigator.of(context).push(
                                     MaterialPageRoute(
                                       builder: (_) => JoinRoomScreen(
+                                        controller: widget.controller,
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                              _MenuModeCard(
+                                title: 'ONLINE FRIENDS',
+                                subtitle: 'Different Wi-Fi / 4G / 5G\nAndroid + iPhone Browser',
+                                icon: Icons.public,
+                                gradient: const [
+                                  GameColors.skyTop,
+                                  GameColors.skyMid,
+                                  GameColors.skyBot,
+                                ],
+                                onTap: () {
+                                  widget.controller.audio.playButtonClick();
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => OnlineRoomScreen(
                                         controller: widget.controller,
                                       ),
                                     ),

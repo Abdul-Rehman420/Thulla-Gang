@@ -10,6 +10,7 @@ import '../widgets/playing_card_widget.dart';
 import '../../game_engine/game_engine.dart';
 import 'join_room_screen.dart';
 import 'main_menu_screen.dart';
+import 'online_room_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key, required this.controller});
@@ -39,9 +40,21 @@ class _SplashScreenState extends State<SplashScreen>
     await Future<void>.delayed(const Duration(milliseconds: 950));
     if (!mounted) return;
 
-    // If opened in a browser via QR code URL (e.g. http://192.168.43.1:8080/join?room=TH4827),
-    // jump straight to the Join Room flow pre-filled with the host address and room code!
+    // If opened in a browser via Online Invite URL (e.g. https://abdul-rehman420.github.io/Thulla-Gang/?online=TH4827)
+    // or LAN QR URL (e.g. http://192.168.43.1:8080/join?room=TH4827), jump straight to join!
     if (kIsWeb) {
+      final onlineCode = (Uri.base.queryParameters['online'] ?? '').trim();
+      if (onlineCode.isNotEmpty) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (_) => OnlineRoomScreen(
+              controller: widget.controller,
+              prefillRoomCode: onlineCode.toUpperCase(),
+            ),
+          ),
+        );
+        return;
+      }
       final initialCode = widget.controller.lanDiscovery.initialRoomCodeFromUrl;
       final sameOriginWs = widget.controller.lanDiscovery.sameOriginWsUrl;
       if (initialCode != null && sameOriginWs != null) {

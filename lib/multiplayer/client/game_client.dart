@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../../game_engine/game_engine.dart';
+import '../online/online_host_relay.dart';
+import '../online/supabase_relay.dart';
 import '../protocol/messages.dart';
 import '../server/room_session_manager.dart';
 
@@ -32,6 +35,10 @@ class ActiveEmote {
 class GameClient extends ChangeNotifier {
   WebSocketChannel? _channel;
   RoomSessionManager? _localManager;
+  OnlineHostRelay? _onlineHostRelay;
+  SupabaseRelay? _onlineGuestRelay;
+  StreamSubscription<({String from, WireMessage msg})>? _onlineGuestSub;
+  StreamSubscription<bool>? _onlineConnSub;
   static const _localConnId = 'local_human';
   StreamSubscription<dynamic>? _sub;
   Timer? _heartbeatTimer;
@@ -73,6 +80,8 @@ class GameClient extends ChangeNotifier {
   bool get isConnected =>
       _connectionState == ClientConnectionState.connected;
   bool get isOfflineBotMode => _localManager != null;
+  bool get isOnlineMode => _onlineHostRelay != null || _onlineGuestRelay != null;
+  bool get isHostingOnline => _onlineHostRelay != null;
   bool get isHost {
     final pid = _playerId;
     final room = _roomState;
@@ -145,6 +154,135 @@ class GameClient extends ChangeNotifier {
     // Start match immediately!
     mgr.handleMessage(_localConnId, const WireMessage(MsgType.startMatch));
     notifyListeners();
+  }
+
+  /// Hosts an Online Friends room (Different Wi-Fi / 4G / 5G) via Supabase Realtime.
+  /// The host's phone still runs the authoritative game engine — no laptop needed!
+  Future<void> hostOnlineRoom({
+    required RuleConfig config,
+    required String nickname,
+    required String avatarId,
+    String? customRoomCode,
+    RelayChannelFactory? channelFactory,
+    Uri? overrideWsUri,
+    SnapshotCallback? onSnapshotChanged,
+  }) async {
+    _manualDisconnect = true;
+    _reconnectTimer?.cancel();
+    _cleanupSocketOnly();
+    await _cleanupOnlineOnly();
+    _localManager?.dispose();
+    _localManager = null;
+
+    _connectionState = ClientConnectionState.connecting;
+    _closedReason = null;
+    _lastError = null;
+    _roomState = null;
+    _matchView = null;
+    _nickname = nickname;
+    _avatarId = avatarId;
+    notifyListeners();
+
+    try {
+      final hostRelay = OnlineHostRelay(channelFactory: channelFactory);
+      await hostRelay.start(
+        initialConfig: config,
+        customRoomCode: customRoomCode,
+        overrideWsUri: overrideWsUri,
+        onSnapshotChanged: onSnapshotChanged,
+        onHostLocalMessage: (msg) => _onRawMessage(msg.encode()),
+      );
+      _onlineHostRelay = hostRelay;
+      _roomCode = hostRelay.roomCode;
+      _wsUrl = 'supabase://${hostRelay.roomCode}';
+      _connectionState = ClientConnectionState.connected;
+
+      // Host joins as seat 0 locally (0ms latency)
+      hostRelay.handleHostLocalMessage(
+        WireMessage(MsgType.joinRoom, {
+          'roomCode': hostRelay.roomCode,
+          'nickname': nickname,
+          'avatarId': avatarId,
+          'clientType': kIsWeb ? 'web' : 'native',
+        }),
+      );
+      notifyListeners();
+    } catch (e) {
+      _lastError = e.toString();
+      _connectionState = ClientConnectionState.disconnected;
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  /// Joins a friend's Online Room (Different Wi-Fi / 4G / 5G) by 6-char room code via Supabase Realtime.
+  Future<void> joinOnlineRoom({
+    required String roomCode,
+    required String nickname,
+    required String avatarId,
+    String? existingSessionToken,
+    RelayChannelFactory? channelFactory,
+    Uri? overrideWsUri,
+  }) async {
+    _manualDisconnect = false;
+    _reconnectTimer?.cancel();
+    _cleanupSocketOnly();
+    await _cleanupOnlineOnly();
+    _localManager?.dispose();
+    _localManager = null;
+
+    final cleanCode = roomCode.trim().toUpperCase();
+    _roomCode = cleanCode;
+    _wsUrl = 'supabase://$cleanCode';
+    _nickname = nickname;
+    _avatarId = avatarId;
+    _sessionToken = existingSessionToken;
+    _closedReason = null;
+    _lastError = null;
+    _roomState = null;
+    _matchView = null;
+    _connectionState = ClientConnectionState.connecting;
+    notifyListeners();
+
+    try {
+      final rand = Random.secure();
+      final guestConnId =
+          'g_${DateTime.now().millisecondsSinceEpoch}_${1000 + rand.nextInt(9000)}';
+      final relay = SupabaseRelay(
+        roomCode: cleanCode,
+        localId: guestConnId,
+        channelFactory: channelFactory,
+      );
+      await relay.connect(overrideWsUri: overrideWsUri);
+
+      _onlineGuestRelay = relay;
+      _onlineGuestSub = relay.onWireMessage.listen((packet) {
+        _onRawMessage(packet.msg.encode());
+      });
+      _onlineConnSub = relay.onConnectionChanged.listen((connected) {
+        if (!connected && !_manualDisconnect) {
+          _connectionState = ClientConnectionState.reconnecting;
+          notifyListeners();
+        }
+      });
+
+      _connectionState = ClientConnectionState.connected;
+      relay.sendWire(
+        'host',
+        WireMessage(MsgType.joinRoom, {
+          'roomCode': cleanCode,
+          'nickname': nickname,
+          'avatarId': avatarId,
+          'clientType': kIsWeb ? 'web' : 'native',
+          if (existingSessionToken != null) 'sessionToken': existingSessionToken,
+        }),
+      );
+      notifyListeners();
+    } catch (e) {
+      _lastError = e.toString();
+      _connectionState = ClientConnectionState.disconnected;
+      notifyListeners();
+    }
   }
 
   /// Connects and joins a room. Optionally pass [existingSessionToken] to reconnect.
@@ -328,6 +466,16 @@ class GameClient extends ChangeNotifier {
       local.handleMessage(_localConnId, msg);
       return;
     }
+    final onlineHost = _onlineHostRelay;
+    if (onlineHost != null) {
+      onlineHost.handleHostLocalMessage(msg);
+      return;
+    }
+    final onlineGuest = _onlineGuestRelay;
+    if (onlineGuest != null) {
+      onlineGuest.sendWire('host', msg);
+      return;
+    }
     final ch = _channel;
     if (ch == null || _connectionState != ClientConnectionState.connected) return;
     try {
@@ -419,6 +567,11 @@ class GameClient extends ChangeNotifier {
     if (_localManager != null) {
       _localManager!.dispose();
       _localManager = null;
+    } else if (_onlineHostRelay != null) {
+      await _cleanupOnlineOnly();
+    } else if (_onlineGuestRelay != null) {
+      _send(const WireMessage(MsgType.leaveRoom));
+      await _cleanupOnlineOnly();
     } else {
       _send(const WireMessage(MsgType.leaveRoom));
     }
@@ -430,6 +583,17 @@ class GameClient extends ChangeNotifier {
     _sessionToken = null;
     _connectionState = ClientConnectionState.disconnected;
     notifyListeners();
+  }
+
+  Future<void> _cleanupOnlineOnly() async {
+    await _onlineGuestSub?.cancel();
+    _onlineGuestSub = null;
+    await _onlineConnSub?.cancel();
+    _onlineConnSub = null;
+    await _onlineGuestRelay?.dispose();
+    _onlineGuestRelay = null;
+    await _onlineHostRelay?.stop();
+    _onlineHostRelay = null;
   }
 
   void _cleanupSocketOnly() {
@@ -449,6 +613,7 @@ class GameClient extends ChangeNotifier {
     _reconnectTimer?.cancel();
     _localManager?.dispose();
     _localManager = null;
+    unawaited(_cleanupOnlineOnly());
     _cleanupSocketOnly();
     _eventController.close();
     super.dispose();
