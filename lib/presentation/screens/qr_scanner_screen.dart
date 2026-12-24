@@ -16,20 +16,23 @@ class QrScannerScreen extends StatefulWidget {
 
 class _QrScannerScreenState extends State<QrScannerScreen>
     with WidgetsBindingObserver {
-  late final MobileScannerController _controller;
+  late MobileScannerController _controller;
+  int _scannerInstanceId = 0;
   bool _handled = false;
   bool _restarting = false;
   String? _statusMessage;
+
+  MobileScannerController _createController() => MobileScannerController(
+        detectionSpeed: DetectionSpeed.noDuplicates,
+        facing: CameraFacing.back,
+        formats: const [BarcodeFormat.qrCode],
+      );
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _controller = MobileScannerController(
-      detectionSpeed: DetectionSpeed.noDuplicates,
-      facing: CameraFacing.back,
-      formats: const [BarcodeFormat.qrCode],
-    );
+    _controller = _createController();
   }
 
   @override
@@ -54,16 +57,19 @@ class _QrScannerScreenState extends State<QrScannerScreen>
       _restarting = true;
       _statusMessage = null;
     });
+    final previous = _controller;
     try {
-      await _controller.stop();
-      await _controller.start();
-    } catch (_) {
-      // Errors are surfaced by MobileScanner.errorBuilder.
-    } finally {
-      if (mounted) {
-        setState(() => _restarting = false);
-      }
-    }
+      await previous.stop();
+    } catch (_) {}
+    try {
+      await previous.dispose();
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _controller = _createController();
+      _scannerInstanceId++;
+      _restarting = false;
+    });
   }
 
   String _describeError(MobileScannerException error) {
@@ -73,9 +79,9 @@ class _QrScannerScreenState extends State<QrScannerScreen>
       case MobileScannerErrorCode.unsupported:
         return 'Camera QR scanning is not supported on this device. You can still join using the Room Code and Host IP.';
       case MobileScannerErrorCode.controllerAlreadyInitialized:
-        return 'Camera is already running. Tap Retry to reset the scanner.';
+        return 'Camera is already running. Tap Retry Camera to reset the scanner.';
       case MobileScannerErrorCode.controllerUninitialized:
-        return 'Camera is still initializing. Tap Retry if it does not open.';
+        return 'Camera is still initializing. Tap Retry Camera if it does not open.';
       case MobileScannerErrorCode.controllerDisposed:
         return 'Scanner was closed unexpectedly. Please reopen the QR scanner.';
       case MobileScannerErrorCode.genericError:
@@ -83,7 +89,7 @@ class _QrScannerScreenState extends State<QrScannerScreen>
         if (details != null && details.trim().isNotEmpty) {
           return 'Unable to start camera: ${details.trim()}';
         }
-        return 'Unable to open the camera. Close other apps using the camera, check camera permission, and tap Retry.';
+        return 'Unable to open the camera. Close other apps using the camera, check camera permission, and tap Retry Camera.';
     }
   }
 
@@ -125,6 +131,7 @@ class _QrScannerScreenState extends State<QrScannerScreen>
         fit: StackFit.expand,
         children: [
           MobileScanner(
+            key: ValueKey(_scannerInstanceId),
             controller: _controller,
             onDetect: _onBarcodeDetect,
             errorBuilder: (context, error, child) {
